@@ -1,0 +1,5 @@
+PROGRESS-LOG.md
+.DS_Store
+.env
+*.env
+secrets/

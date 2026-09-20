@@ -1,0 +1,5 @@
+kind: Cluster # What kind of configuration type.
+apiVersion: kind.x-k8s.io/v1alpha4 # The version of the file format that the config is written in.
+nodes: # How many nodes and what roles they play within the cluster.
+  - role: control-plane # # API server (front door), etcd (state store), scheduler (picks a node per pod), controller manager (reconciliation loops).
+  - role: worker # A node that runs pods. Its kubelet starts their containers.

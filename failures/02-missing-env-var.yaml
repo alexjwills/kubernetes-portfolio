@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crashy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: crashy
+  template:
+    metadata:
+      labels:
+        app: crashy
+    spec:
+      containers:
+        - name: crashy
+          image: busybox:1.36
+          env: 
+            - name: APP_MODE
+              value: "production"
+          command:
+            - sh
+            - -c
+            - |
+              if [ -z "$APP_MODE" ]; then
+                echo "ERROR: APP_MODE is not set" >&2
+                exit 1
+              fi
+              echo "starting in $APP_MODE mode"
+              sleep 3600
