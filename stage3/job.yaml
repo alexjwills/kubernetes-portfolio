@@ -1,0 +1,21 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: abac-demo
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: abac-demo
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: abac-demo
+          image: abac-boto3-demo:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: abac-demo-config
+            - secretRef:
+                name: aws-session

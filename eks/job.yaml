@@ -1,0 +1,19 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: abac-demo-irsa
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: abac-demo-irsa
+    spec:
+      serviceAccountName: abac-demo
+      restartPolicy: Never
+      containers:
+        - name: abac-demo
+          image: ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/abac-boto3-demo:latest
+          envFrom:
+            - configMapRef:
+                name: abac-demo-config

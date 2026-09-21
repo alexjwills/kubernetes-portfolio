@@ -1,6 +1,6 @@
 # Case notes
 
-Support-style notes for the nine failures in this project, written after diagnosing each one on a local kind cluster. Each note gives the symptom, the checks in the order I ran them, the cause, the fix, and how I would explain it to the customer. The method and a table for telling the failures apart are in the [README](README.md).
+Support-style notes for eleven cases in this project: nine failures diagnosed on a local kind cluster, and two on EKS. Each note gives the symptom, the checks in the order I ran them, the cause, the fix, and how I would explain it to the customer. The method and a table for telling the failures apart are in the [README](README.md).
 
 The manifests in `failures/` hold the version after my fix.
 
@@ -113,3 +113,27 @@ This is the same class of fault as the missing environment variable I hit on ECS
 **Fix.** I raised `initialDelaySeconds` to 30 in the manifest and applied it. The new pod ran for over two minutes with no restarts, and its logs showed `booting` then `ready`.
 
 **What I'd tell the customer.** Your liveness probe starts checking before the application is ready, so Kubernetes keeps killing a container that is healthy. I've delayed the first check. For a slow-starting service, a `startupProbe` is the sturdier design, because it holds the liveness check back until startup completes and needs no guessed delay. I haven't built that one.
+
+## Failure 10: IRSA trust policy mismatch (EKS)
+
+**Symptom.** A Job on EKS ended in `Error`. The log finished with `AccessDenied` on `AssumeRoleWithWebIdentity`: `Not authorized to perform sts:AssumeRoleWithWebIdentity`.
+
+**Checks.** The failing call was the exchange of the pod's token for AWS credentials, so S3 was not involved. On the Kubernetes side, the ServiceAccount carried the `eks.amazonaws.com/role-arn` annotation, the pod had `AWS_ROLE_ARN` set, and `describe pod` showed it running as ServiceAccount `abac-demo`. That ruled out the annotation and the token injection. I then read the role's trust policy with `aws iam get-role`. Its `sub` condition was `system:serviceaccount:default:abac-demos`, and the pod's ServiceAccount is `abac-demo`.
+
+**Cause.** The trust policy's `sub` condition had an extra `s`. `StringEquals` needs an exact match, so AWS's token service found no matching ServiceAccount and refused to issue credentials. The error message does not say which condition failed.
+
+**Fix.** I corrected `sub` to `system:serviceaccount:default:abac-demo`, updated the trust policy and re-ran the Job. It completed, with the finance denial and `Access granted` for `engineering/`.
+
+**What I'd tell the customer.** Your pod is set up correctly, but the IAM role's trust policy names a different ServiceAccount from the one the pod runs as, so AWS will not hand out credentials. The `sub` value must be `system:serviceaccount:<namespace>:<name>` and match exactly. Compare it with the pod's ServiceAccount, and correct the trust policy.
+
+## Failure 11: managed node group stuck in CREATING (EKS)
+
+**Symptom.** After 20 minutes, `eksctl` was still waiting on a managed node group. `aws eks describe-nodegroup` showed `CREATING` with no health issues, and the node never joined the cluster.
+
+**Checks.** `aws ec2 describe-instances`, filtered by the cluster tag, returned no instance, so nothing was failing to start. The node group's auto scaling group existed, so I read its log with `aws autoscaling describe-scaling-activities`. Each attempt had failed with `Could not launch On-Demand Instances. InvalidParameterCombination - The specified instance type is not eligible for Free Tier`. EKS only reports a failure once the auto scaling group gives up, which is why the node group's own status showed no issue.
+
+**Cause.** The account only allows Free Tier eligible instance types, and `t4g.medium` is not one of them.
+
+**Fix.** `aws ec2 describe-instance-types --filters Name=free-tier-eligible,Values=true` listed the permitted types. I chose `t4g.small`, which is arm64 like the container image and has 2 GiB of memory. I added it as a new node group on the existing control plane, and the node was Ready in about two and a half minutes.
+
+**What I'd tell the customer.** Your node group cannot launch instances because your account only permits certain instance types, and the one in your configuration is not on that list. Choose an eligible type, or change your account plan if you need a larger one. For any node group stuck in `CREATING`, the auto scaling group's activity log gives the real reason.

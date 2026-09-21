@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: abac-demo-config
+data:
+  AWS_BUCKET_NAME: "alexwills-amzn-s3-demo"
+  AWS_DEFAULT_REGION: "us-east-1"

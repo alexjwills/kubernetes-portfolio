@@ -1,0 +1,18 @@
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: k8s-lab-eks
+  region: us-east-1
+  tags:
+    project: k8s-lab-eks
+vpc:
+  nat:
+    gateway: Disable
+managedNodeGroups:
+  - name: ng-small
+    instanceType: t4g.small
+    amiFamily: AmazonLinux2023
+    desiredCapacity: 1
+    minSize: 1
+    maxSize: 1
+    volumeSize: 20
