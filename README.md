@@ -1,8 +1,8 @@
 # Kubernetes Failure Diagnosis Lab - kind, EKS, Deployments, Services & kubectl
 
-A hands-on lab on Kubernetes. On a local kind cluster I deployed a simple web workload as a Deployment and a Service, then broke it nine different ways and diagnosed each fault from kubectl output (`get`, `describe`, `logs` and events) before fixing it. I then ran my ABAC container from Project 12 in the cluster, first with credentials in a Secret and then on a single-node EKS cluster using IAM Roles for Service Accounts (IRSA), where I also broke the role's trust policy and diagnosed that. For each case I wrote a short support-style note: what the symptom looked like, what I checked and in what order, the root cause, the fix, and what I would tell the customer.
+A hands-on lab on Kubernetes. On a local kind cluster I deployed a simple web workload as a Deployment and a Service, then broke it nine different ways and diagnosed each fault from kubectl output (`get`, `describe`, `logs` and events) before fixing it. I then ran my ABAC container from [abac-ecs-fargate](https://github.com/alexjwills/abac-ecs-fargate) in the cluster, first with credentials in a Secret and then on a single-node EKS cluster using IAM Roles for Service Accounts (IRSA), where I also broke the role's trust policy and diagnosed that. For each case I wrote a short support-style note: what the symptom looked like, what I checked and in what order, the root cause, the fix, and what I would tell the customer.
 
-This project follows my Docker, ECR and ECS Fargate work (Project 12) and my Terraform IAM portfolio. Project 12 listed Kubernetes as a future goal, and this is that follow-up. I mapped each Kubernetes concept back to its ECS equivalent as I went, so it builds on that work rather than starting again.
+This project follows my Docker, ECR and ECS Fargate work in abac-ecs-fargate and my [Terraform IAM portfolio](https://github.com/alexjwills/terraform-portfolio). Kubernetes was the next step after Fargate. I mapped each Kubernetes concept back to its ECS equivalent as I went, so it builds on that work rather than starting again.
 
 ## Why I built this
 
@@ -126,11 +126,11 @@ I used `kubectl exec` on a `web` pod to see what the application sees. The image
 
 ## Workload identity: three ways to get credentials into a pod
 
-The container is the `abac-boto3-demo` image from Project 12. It lists the bucket, then tries to read one finance object, one engineering object and the finance object again. The AWS side is the same in every case: a role tagged `department=engineering` with the shared ABAC policy, which grants `GetObject` only where the object's tag matches the role's tag.
+The container is the `abac-boto3-demo` image from abac-ecs-fargate. It lists the bucket, then tries to read one finance object, one engineering object and the finance object again. The AWS side is the same in every case: a role tagged `department=engineering` with the shared ABAC policy, which grants `GetObject` only where the object's tag matches the role's tag.
 
 | | Where the pod's credentials come from | At expiry |
 |---|---|---|
-| ECS task role (Project 12) | ECS injects them | Refreshed automatically |
+| ECS task role (abac-ecs-fargate) | ECS injects them | Refreshed automatically |
 | kind (`stage3/`) | I fetched them with `aws sts assume-role` and put them in a Secret, created from the terminal so they never touched a file | The pod lost access after 15 minutes (`ExpiredToken`) |
 | EKS with IRSA (`eks/`) | The pod exchanges its ServiceAccount token for role credentials | Refreshed automatically, and nothing is stored |
 
@@ -154,7 +154,7 @@ kubectl port-forward service/web 8080:80
 
 Each file in `failures/` can be applied on its own. They hold the version after my fix, and the case notes describe the broken value in each. Failure 1 has no file, because I caused it with `kubectl set image` and reversed it with `kubectl rollout undo`.
 
-For `stage3/`, load the image with `kind load docker-image abac-boto3-demo:latest --name k8s-lab`, apply the ConfigMap, create the Secret from the terminal with `kubectl create secret generic aws-session --from-literal=...` using the output of `aws sts assume-role`, then apply the Job. No credential is stored in the repository.
+For `stage3/`, load the image with `kind load docker-image abac-boto3-demo:latest --name k8s-lab`, apply the ConfigMap with your bucket name in place of `BUCKET_NAME` (`sed "s/BUCKET_NAME/$BUCKET/" stage3/configmap.yaml | kubectl apply -f -`), create the Secret from the terminal with `kubectl create secret generic aws-session --from-literal=...` using the output of `aws sts assume-role`, then apply the Job. No credential is stored in the repository.
 
 For `eks/`, `eksctl create cluster -f eks/cluster.yaml` builds the cluster, and the ServiceAccount and Job hold `ACCOUNT_ID` as a placeholder, replaced with `sed` at apply time so no account ID is committed. The IAM role and its trust policy are created separately. The cluster costs about $0.10 an hour for the control plane, so I built it, ran the workload, broke it and fixed it, then deleted it with `eksctl delete cluster` and checked for leftovers (clusters, instances, NAT gateways, Elastic IPs, load balancers, volumes, VPCs, OIDC providers, stacks and ECR repositories) on the same day.
 

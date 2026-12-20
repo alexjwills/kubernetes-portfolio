@@ -3,5 +3,5 @@ kind: ConfigMap
 metadata:
   name: abac-demo-config
 data:
-  AWS_BUCKET_NAME: "alexwills-amzn-s3-demo"
+  AWS_BUCKET_NAME: "BUCKET_NAME"   # replaced with sed at apply time
   AWS_DEFAULT_REGION: "us-east-1"

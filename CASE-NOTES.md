@@ -28,7 +28,7 @@ The manifests in `failures/` hold the version after my fix.
 
 **What I'd tell the customer.** Your container starts but exits straight away because the application needs `APP_MODE`, and it isn't set in the deployment. I've added it and the pod is running. It's worth checking the other environments for the same variable, and if several services share settings, a ConfigMap keeps them in one place.
 
-This is the same class of fault as the missing environment variable I hit on ECS Fargate in Project 12.
+This is the same class of fault as the missing environment variable I hit on ECS Fargate in abac-ecs-fargate.
 
 ## Failure 3: Service selector mismatch
 
